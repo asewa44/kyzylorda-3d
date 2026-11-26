@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: kyzylorda-3d
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /*.json
+        name: Cache-Control
+        value: public, max-age=86400
