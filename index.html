@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Қызылорда 3D</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: жылы, шақыратын, туристік-тарихи; Сыр елінің күн батқандағы реңі
+   IDEA: қаланың шынайы 3D макеті — OSM ғимараттары, көшелер, Сырдария; оның үстінде мұражай витринасындағы этикеткалар
+   PICTURE: толық экранды Three.js сахнасы, белгілі нысандардың стильдендірілген модельдері мен жыпылықтаған маркерлер
+   COLOUR and TYPE: терең көгілдір-жасыл шыны тақталар, құм #e9d3a3, Сыр суы #2fb8b0, күн батуы #ff8a3d; Unbounded + Manrope
+   LAYOUT: жоғарыда навигация, төменгі сол жақта басты тақта, оң жақта ақпарат тақтасы; бөлімдер — сахна үстіндегі қабат */
+:root{--panel:rgba(10,38,42,.86);--panel2:rgba(16,56,60,.9);--line:rgba(233,211,163,.22);--sand:#e9d3a3;--ink:#f6efe1;--mut:#b9c9c3;--sea:#2fb8b0;--sun:#ff8a3d;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a262a;color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,h3{font-family:Unbounded,Manrope,sans-serif;line-height:1.08;margin:0 0 .5em;text-wrap:balance;font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--sand)}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+header{position:fixed;top:12px;left:12px;right:12px;z-index:20;display:flex;align-items:center;gap:14px;padding:8px 10px 8px 16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(10px)}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);flex:none}
+.logo svg{width:34px;height:34px}
+.logo b{font-family:Unbounded;font-size:15px;display:block;line-height:1.1}
+.logo small{color:var(--mut);font-size:12px}
+nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;text-decoration:none;color:var(--mut);padding:10px 12px;border-radius:10px;font-weight:600;font-size:14px;min-height:40px}
+nav a:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+nav a.on{color:#10292c;background:var(--sand)}
+.hero{position:fixed;left:16px;bottom:16px;z-index:10;width:min(470px,calc(100% - 32px));padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(10px);transition:opacity .4s,transform .4s}
+.hero .kick{color:var(--sun);font-weight:700;font-size:14px;margin:0 0 6px}
+.hero h1{font-size:clamp(26px,3.4vw,38px)}
+.hero h1 em{font-style:normal;color:var(--sand)}
+.hero p{color:var(--mut);margin:0 0 14px;font-size:15px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chip{display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);min-height:64px}
+.chip b{font-size:13px;line-height:1.2}.chip span{font-size:12px;color:var(--sea)}
+.chip:hover{border-color:var(--sun)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{border:0;border-radius:12px;padding:11px 16px;min-height:44px;background:var(--sun);color:#2a1406;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:hover{filter:brightness(1.08)}
+#info{position:fixed;right:16px;top:86px;z-index:15;width:min(400px,calc(100% - 32px));max-height:calc(100% - 110px);overflow:auto;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(10px);transform:translateX(120%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#info.open{transform:none}
+#info h3{font-size:22px}
+#info .coord{color:var(--sea);font-size:13px;margin:-4px 0 10px;font-variant-numeric:tabular-nums}
+#info ul{padding-left:18px;color:var(--mut)}
+#info .row{display:flex;gap:8px;justify-content:space-between}
+.x{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:22px;line-height:1}
+.tag{color:var(--sun);font-size:13px;font-weight:700;margin:0 0 4px}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:5}
+.lbl{position:absolute;left:0;top:0;pointer-events:auto;white-space:nowrap;padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(10,38,42,.82);font-size:13px;font-weight:600;transition:opacity .2s,background .2s}
+.lbl:hover,.lbl.on{background:var(--sun);color:#2a1406}
+.lbl.reg{font-size:14px}
+.page{position:fixed;z-index:12;inset:86px 16px 16px;overflow:auto;padding:clamp(20px,3vw,36px);background:rgba(8,30,33,.9);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(12px)}
+.page h2{font-size:clamp(26px,3.2vw,40px)}
+.page .lead{color:var(--mut);max-width:70ch;margin:0 0 22px}
+.wrap{max-width:1180px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);min-height:130px}
+.card b{font-family:Unbounded;font-size:16px;line-height:1.2}
+.card>span:last-child{color:var(--mut);font-size:14px}
+.card:hover{border-color:var(--sun);transform:translateY(-2px)}
+.card{transition:transform .2s,border-color .2s}
+ol.tl{list-style:none;padding:0;margin:0;position:relative;max-width:820px}
+ol.tl:before{content:"";position:absolute;left:96px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--sea),var(--sun))}
+ol.tl li{display:grid;grid-template-columns:84px 1fr;gap:28px;padding:10px 0;position:relative}
+ol.tl li:after{content:"";position:absolute;left:91px;top:18px;width:12px;height:12px;border-radius:50%;background:var(--sand);box-shadow:0 0 0 4px rgba(233,211,163,.18)}
+ol.tl b{font-family:Unbounded;font-size:14px;color:var(--sand);text-align:right;padding-top:4px}
+ol.tl p{margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:22px}
+.fact{padding:14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.fact b{display:block;font-family:Unbounded;font-size:clamp(20px,2.4vw,28px);color:var(--sand);white-space:nowrap}
+.fact span{color:var(--mut);font-size:13px}
+#quizbox{max-width:680px}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.08);margin:6px 0 18px}.bar i{display:block;height:100%;border-radius:9px;background:var(--sea)}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ans{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);text-align:left;min-height:56px;font-weight:600}
+.ans:hover:not(:disabled){border-color:var(--sun)}.ans.ok{background:#1f7a5a;border-color:#38c793}.ans.bad{background:#7a2b22;border-color:#ff6b57}
+#quizbox form .row{display:flex;gap:8px;margin:8px 0 14px}
+input{flex:1;font:inherit;font-size:16px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);min-height:44px}
+table{width:100%;max-width:680px;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.src{color:var(--mut);font-size:13px;margin-top:22px}
+#load{position:fixed;inset:0;z-index:50;display:grid;place-content:center;gap:14px;text-align:center;background:radial-gradient(circle at 50% 40%,#17484c,#071c1f);transition:opacity .8s}
+#load.done{opacity:0;pointer-events:none}
+#load .b{width:260px;height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}#load i{display:block;height:100%;width:5%;background:linear-gradient(90deg,var(--sea),var(--sun));transition:width .3s}
+#load h2{font-size:28px}#load span{color:var(--mut);font-size:14px}
+body.overlay .hero,body.overlay #info,body.reading .hero{opacity:0;pointer-events:none;transform:translateY(20px)}
+body.overlay #labels{display:none}
+.seg{position:fixed;top:86px;left:16px;z-index:11;display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px)}
+body.overlay .seg{display:none}
+body[data-view=region] .hero h1,body[data-view=region] .hero p,body[data-view=region] #quick,body[data-view=kz] .hero h1,body[data-view=kz] .hero p,body[data-view=kz] #quick{display:none}
+body[data-view=region] .hero .tools,body[data-view=kz] .hero .tools{margin-top:0}
+@media(max-width:600px){.seg{top:auto;bottom:auto;top:122px;left:8px}}
+.seg button{border:0;background:transparent;color:var(--mut);padding:10px 8px;border-radius:10px;font-weight:700;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--sand);color:#10292c}
+.btn.sm{padding:8px 12px;min-height:40px;font-size:14px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.btn.gis{background:#2fb8b0;color:#06201f;margin:4px 0 12px}
+.btn[aria-pressed=true]{background:var(--sea);color:#06201f;border-color:transparent}
+.addr{color:var(--sand);font-size:13px}
+#info .addr{margin:-4px 0 2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.card .mut,.card>span.mut{color:var(--mut);font-size:14px}
+.chips2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip2{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600;font-size:14px}
+.chip2[aria-pressed=true]{background:var(--sand);color:#10292c}
+.nbh{margin:10px 0 6px;font-weight:700}.nbs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tcard{border-top:4px solid var(--c)}
+.lbl.sm{font-size:12px;padding:3px 8px;background:color-mix(in srgb,var(--c) 70%,#000)}
+.person .ava{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-family:Unbounded;font-size:16px;background:linear-gradient(135deg,var(--sun),#c0532a);color:#2a1406}
+#p-people h3,#p-oblys h3{margin-top:28px;font-size:20px}
+tr.me td{background:rgba(255,138,61,.16)}
+.lnk{border:0;background:none;color:var(--sand);text-decoration:underline;padding:0;font-weight:700;text-align:left}
+#kztable{margin-top:18px}
+.page>.wrap>.btn{margin-bottom:8px}
+.attr{position:fixed;right:10px;bottom:6px;z-index:4;font-size:12px;color:rgba(255,255,255,.7);text-shadow:0 1px 2px #000}
+@media(max-width:820px){.two{grid-template-columns:1fr}.logo small{display:none}}
+@media(max-width:600px){header{flex-wrap:wrap;padding:8px}nav{margin-left:0;width:100%}.hero{padding:16px}.hero p{display:none}.chips{grid-template-columns:repeat(2,minmax(0,1fr))}#info{top:auto;bottom:16px;max-height:60%}.page{inset:118px 8px 8px}.answers{grid-template-columns:1fr}ol.tl:before{left:70px}ol.tl li{grid-template-columns:60px 1fr;gap:24px}ol.tl li:after{left:65px}ol.tl b{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="scene" aria-label="Қызылорда қаласының 3D картасы"></canvas>
+<div id="labels"></div>
+
+<header>
+  <a class="logo" href="#home" aria-label="Басты бет">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#0f3a3e" stroke="#e9d3a3" stroke-opacity=".4"/><circle cx="20" cy="17" r="7" fill="#ff8a3d"/><path d="M4 25c6-4 10 3 16-1s10 2 16-1v9H4z" fill="#2fb8b0"/><path d="M4 30c6-3 10 2 16-1s10 1 16-1" stroke="#e9d3a3" stroke-width="1.5" fill="none"/></svg>
+    <span><b>Қызылорда 3D</b><small>Сыр елінің цифрлық картасы</small></span>
+  </a>
+  <nav aria-label="Бөлімдер">
+    <a href="#home">Басты бет</a><a href="#places">Нысандар</a><a href="#tourist">Туристерге</a><a href="#people">Тұлғалар</a><a href="#history">Тарих</a><a href="#oblys">Облыс</a><a href="#kz">Қазақстан</a><a href="#quiz">Білімді тексер</a><a href="#rating">Рейтинг</a>
+  </nav>
+</header>
+
+<section class="hero" aria-label="Кіріспе">
+  <p class="kick">Сәлем, саяхатшы!</p>
+  <h1>Сыр бойының <em>інжу-маржаны</em> — Қызылорда</h1>
+  <p>OpenStreetMap пен 2ГИС деректерімен тұрғызылған шынайы 3D карта: 18 мыңнан астам ғимарат, көшелер, Сырдария, 315 мың тұрғыны бар қала. Маркерді бас — камера сені сол жерге апарады.</p>
+  <div class="chips" id="quick"></div>
+  <div class="tools">
+    <button class="btn" id="tour-btn">Автотур</button>
+    <button class="btn ghost" id="tourist-btn" aria-pressed="false">Туристік орындар</button>
+    <button class="btn ghost" id="night-btn" aria-pressed="false">Түнгі қала</button>
+  </div>
+</section>
+
+<div class="seg" id="viewbar" role="group" aria-label="Карта масштабы"><button data-view="city" aria-pressed="true">Қала</button><button data-view="region" aria-pressed="false">Облыс</button><button data-view="kz" aria-pressed="false">Қазақстан</button></div>
+
+<aside id="info" aria-live="polite"></aside>
+
+<section class="page" id="p-places" hidden><div class="wrap">
+  <h2>Қаланың басты нысандары</h2>
+  <p class="lead">Әр нысан картада өзінің нақты координатасында тұр. Картаны ашып, жақыннан көру үшін басыңыз.</p>
+  <div class="grid" id="cards"></div>
+</div></section>
+
+<section class="page" id="p-tourist" hidden><div class="wrap">
+  <h2>Туристерге арналған орындар</h2>
+  <p class="lead">Сауда орталықтары, саябақтар, ұлттық тағамдар, кофейнялар мен қонақүйлер. Әр орынның мекенжайы мен 2ГИС сілтемесі бар. «Картадан көру» батырмасы 3D картада түрлі түсті белгімен көрсетеді.</p>
+  <div class="chips2" id="tcats"></div>
+  <div class="grid" id="tlist"></div>
+  <p class="src">Орындар, мекенжайлар мен координаттар 2ГИС анықтамалығынан алынды (2026 ж. қараша). Жұмыс уақыты мен бағаны 2ГИС-тен тексеріңіз.</p>
+</div></section>
+
+<section class="page" id="p-people" hidden><div class="wrap">
+  <h2>Сыр елінен шыққан тұлғалар</h2>
+  <p class="lead">Қызылорда қаласы мен облысында туған немесе өмірі осы өлкемен байланысты белгілі адамдар: аңыздағы жыраудан бүгінгі әншілер мен спортшыларға дейін.</p>
+  <div id="people"></div>
+</div></section>
+
+<section class="page" id="p-kz" hidden><div class="wrap">
+  <h2>Қазақстанның облыстары</h2>
+  <p class="lead">Қазақстан 17 облыс пен республикалық маңызы бар 3 қаладан тұрады. Қызылорда облысы солтүстік-батысында Ақтөбе, солтүстік-шығысында Ұлытау, оңтүстік-шығысында Түркістан облыстарымен, оңтүстігі мен батысында Өзбекстанмен шектеседі. Аумағы бойынша ел ішінде 3-орында.</p>
+  <button class="btn" data-view-go="kz">3D картадан көру</button>
+  <div class="scroll" id="kztable"></div>
+  <p class="src">Халық саны: 01.12.2024, аумағы: 01.01.2025 (Ұлттық статистика бюросы деректері бойынша). Шекаралар: OpenStreetMap.</p>
+</div></section>
+
+<section class="page" id="p-history" hidden><div class="wrap two">
+  <div>
+    <h2>Ақмешіттен Қызылордаға дейін</h2>
+    <p class="lead">Сыр бойы — оғыз, қыпшақ қалаларының, Ақ Орданың, кейін Қазақ АКСР-ы астанасының мекені.</p>
+    <ol class="tl" id="tl"></ol>
+  </div>
+  <div>
+    <div class="facts">
+      <div class="fact"><b>1925–1929</b><span>Қазақ АКСР-ының астанасы</span></div>
+      <div class="fact"><b>~2 200 км</b><span>Сырдарияның ұзындығы</span></div>
+      <div class="fact"><b>315 550</b><span>қала тұрғындары (2023)</span></div>
+      <div class="fact"><b>240 км²</b><span>қала аумағы</span></div>
+    </div>
+    <h3>Атауы туралы</h3>
+    <p>«Ақмешіт» атауы қоқандықтар салған бекіністегі ақ мешітпен байланыстырылады. 1925 жылы қала республика астанасы болғанда «Қызылорда» — «қызыл орда», яғни жаңа астана деген атау берілді.</p>
+    <h3>Сыр елінің дәстүрі</h3>
+    <p>Сыр бойы — жыраулық өнердің отаны. Қорқыт атадан бастау алған қобыз дәстүрі, Сыр сүлейлерінің термелері мен толғаулары бүгінге дейін жалғасып келеді. Облыс — Қазақстандағы күріш шаруашылығының негізгі өңірі.</p>
+  </div>
+</div></section>
+
+<section class="page" id="p-oblys" hidden><div class="wrap">
+  <h2>Қызылорда облысы</h2>
+  <p class="lead">1938 жылы құрылған облыс Сырдария бойымен Жаңақорғаннан Аралға дейін созылады. 7 аудан, облыстық маңызы бар Қызылорда қаласы және Ресейге жалға берілген Байқоңыр қаласы бар. Халқының 96 пайызы — қазақтар.</p>
+  <div class="facts" id="stats"></div>
+  <button class="btn" data-view-go="region">3D облыс картасын ашу</button>
+  <h3>Аудандар</h3>
+  <div class="grid" id="distcards"></div>
+  <h3>Облыстың көрікті жерлері</h3>
+  <div class="grid" id="regcards"></div>
+  <p class="src">Аудан шекаралары: OpenStreetMap. Картадағы Сырдария мен темір жол — елді мекендер арқылы жүргізілген жуық сызба.</p>
+</div></section>
+
+<section class="page" id="p-quiz" hidden><div class="wrap">
+  <h2>Білімді тексер</h2>
+  <p class="lead">Қызылорда, Сыр өңірі және оның тұлғалары туралы 10 сұрақ. Нәтижеңді рейтингке сақтай аласың.</p>
+  <div id="quizbox"></div>
+</div></section>
+
+<section class="page" id="p-rating" hidden><div class="wrap">
+  <h2>Рейтинг</h2>
+  <p class="lead">Ең үздік нәтижелер (осы құрылғыда сақталады).</p>
+  <div id="ratebox"></div>
+</div></section>
+
+<div id="load" role="status"><h2>Қызылорда 3D</h2><div class="b"><i></i></div><span>Карта деректері жүктелуде…</span></div>
+<p class="attr">Карта деректері © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> қатысушылары</p>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
